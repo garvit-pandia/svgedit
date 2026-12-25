@@ -103,3 +103,27 @@ test.describe('unlink a symbol with percentages', () => {
     }
   }
 })
+
+for (const [width, expected] of [['min(50%, 60px)', 50], ['clamp(20px, 50%, 70px)', 50], ['calc(50% - 10px)', 40]]) {
+  test(`unlinking resolves ${width} in the symbol viewport`, async ({ page }) => {
+    await visitAndApproveStorage(page)
+    await setSvgSource(page, `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200">
+      <defs><symbol id="box" viewBox="0 0 100 100">
+        <rect x="10%" y="10%" width="${width}" height="40%" fill="red"/>
+      </symbol></defs>
+      <g class="layer"><title>Layer 1</title><use id="instance" href="#box" width="100" height="100"/></g>
+    </svg>`)
+    await page.evaluate(() => {
+      const { svgCanvas } = window.svgEditor
+      svgCanvas.selectOnly([svgCanvas.getElement('instance')], true)
+    })
+    await page.locator('#tool_unlink_use').click()
+    const rect = page.locator('#svgcontent g.layer rect')
+    await expect(rect).toHaveAttribute('width', String(expected))
+    await expect(rect).toHaveAttribute('height', '40')
+    await page.locator('#tool_undo').click()
+    await expect(page.locator('#box rect')).toHaveAttribute('width', width)
+    await page.locator('#tool_redo').click()
+    await expect(rect).toHaveAttribute('width', String(expected))
+  })
+}

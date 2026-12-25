@@ -1300,6 +1300,28 @@ const ownPercentages = [
   'linearGradient', 'radialGradient', 'stop'
 ].join()
 
+// Let the browser evaluate a CSS length as a whole. An offset can be
+// negative and its percentage basis is the width of its containing block.
+const resolveCalculatedLength = (value, basis) => {
+  if (!/^\s*(?:calc|min|max|clamp)\(/i.test(value) || /\bvar\(/i.test(value)) return value
+  const doc = svgCanvas.getDOMDocument()
+  if (!doc.body || !Number.isFinite(basis)) return value
+  const block = doc.createElement('div')
+  const probe = doc.createElement('div')
+  probe.style.position = 'absolute'
+  probe.style.left = value
+  if (!probe.style.left) return value
+  block.style.cssText = `position:absolute;visibility:hidden;width:${basis}px`
+  block.append(probe)
+  doc.body.append(block)
+  try {
+    const offset = getComputedStyle(probe).left
+    return offset.endsWith('px') ? Number.parseFloat(offset) : value
+  } finally {
+    block.remove()
+  }
+}
+
 /**
  * Artwork that leaves its symbol also leaves the viewport that its percentages
  * refer to, so this replaces them with numbers.
@@ -1323,7 +1345,15 @@ const resolvePercentages = (root, { width, height }) => {
       const value = elem.getAttribute(name)
       if (!value?.includes('%')) continue
       const axis = name.replace(/^d(?=[xy]$)/, '')
-      elem.setAttribute(name, value.replace(/[^\s,]+%/g, length => convertToNum(axis, length, container)))
+      if (value.includes('(')) {
+        elem.setAttribute(name, resolveCalculatedLength(value, convertToNum(axis, '100%', container)))
+        continue
+      }
+      elem.setAttribute(name, value.replace(/[^\s,]+/g, token => {
+        if (!token.endsWith('%')) return token
+        const length = convertToNum(axis, token, container)
+        return Number.isFinite(length) ? length : token
+      }))
     }
   }
 }
