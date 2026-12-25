@@ -68,7 +68,12 @@ const keepsScale = (matrix, svgroot) => {
   const elem = svgroot.ownerDocument.createElementNS(NS.SVG, 'g')
   elem.setAttribute('transform', startTransform)
   const start = transformListToTransform(getTransformList(elem)).matrix
-  if (keepsLengths(start) || !determinant(start)) return false
+  if (keepsLengths(start)) return false
+  // A collapsed axis has no inverse. When only the translation differs we
+  // can keep the scale without flattening the geometry needed by undo.
+  if (!determinant(start)) {
+    return ['a', 'b', 'c', 'd'].every(key => matrix[key] === start[key])
+  }
   const change = matrixMultiply(matrix, start.inverse())
   const isMove = isNear(change.a, 1) && isNear(change.d, 1) && isNear(change.b, 0) && isNear(change.c, 0)
   return isMove || (keepsLengths(change) && determinant(change) < 0)

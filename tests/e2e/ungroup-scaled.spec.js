@@ -71,3 +71,29 @@ test.describe('Ungrouping scaled shapes', () => {
     await expect(page.locator('#shape')).not.toHaveAttribute('transform')
   })
 })
+
+test('undoing a singular scale restores the child transform and geometry', async ({ page }) => {
+  await visitAndApproveStorage(page)
+  await setSvgSource(page, `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200">
+    <g class="layer"><title>Layer 1</title>
+      <g id="target" transform="scale(0 1)">
+        <rect id="child" x="12" y="14" width="30" height="22" stroke="red" stroke-width="4"/>
+      </g>
+    </g>
+  </svg>`)
+  await page.evaluate(() => {
+    const { svgCanvas } = window.svgEditor
+    svgCanvas.selectOnly([svgCanvas.getElement('target')], true)
+  })
+  await page.locator('#tool_ungroup').click()
+  const child = page.locator('#child')
+  await expect(page.locator('#target')).toHaveCount(0)
+  await page.locator('#tool_undo').click()
+  await expect(page.locator('#target > #child')).toHaveCount(1)
+  await expect(child).not.toHaveAttribute('transform')
+  await expect(child).toHaveAttribute('width', '30')
+  await page.locator('#tool_redo').click()
+  await expect(page.locator('#target')).toHaveCount(0)
+  await expect(child).toHaveAttribute('width', '30')
+  expect(await child.evaluate(el => el.getBoundingClientRect().width)).toBe(0)
+})
