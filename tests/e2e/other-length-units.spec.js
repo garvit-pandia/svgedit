@@ -70,3 +70,26 @@ for (const [name, start, end] of [
     expect(after).toBeCloseTo(before, 1)
   })
 }
+
+for (const [rule, width, expected] of [
+  ['rect { y: 7px }', 'calc(10% + 5px)', 45],
+  ['.big { font-size: 40px }', 'calc(10% + 2em)', 120]
+]) {
+  test(`moving a shape preserves its width with ${rule}`, async ({ page }) => {
+    await setSvgSource(page, `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300">
+      <g class="layer"><title>Art</title><style>${rule}</style>
+        <rect class="big" id="shape" x="20" y="20" width="${width}" height="30"/>
+      </g>
+    </svg>`)
+    const widths = await page.evaluate(() => {
+      const canvas = window.svgEditor.svgCanvas
+      const shape = canvas.getElement('shape')
+      const before = shape.getBBox().width
+      canvas.selectOnly([shape], true)
+      canvas.moveSelectedElements(10 * canvas.getZoom(), 0, true)
+      const saved = new DOMParser().parseFromString(canvas.getSvgString(), 'image/svg+xml')
+      return [before, shape.getBBox().width, Number(saved.getElementById('shape').getAttribute('width'))]
+    })
+    expect(widths).toEqual([expected, expected, expected])
+  })
+}
