@@ -208,8 +208,10 @@ const measureLength = (attr, val, container, elem) => {
   let parent = elem?.isConnected && (elem.closest('text') || elem).parentNode
   let svg
   if (parent) {
-    for (const { name, value } of elem.attributes) {
-      if (name.startsWith('font')) probe.setAttribute(name, value)
+    // A class or selector may give the shape a different font from its siblings.
+    const style = getComputedStyle(elem)
+    for (const name of ['font-size', 'font-family', 'font-weight', 'font-style', 'font-stretch']) {
+      probe.style.setProperty(name, style.getPropertyValue(name), 'important')
     }
   } else {
     svg = document.createElementNS(NSSVG, 'svg')
@@ -221,13 +223,15 @@ const measureLength = (attr, val, container, elem) => {
     probe.setAttribute('width', 1)
     probe.setAttribute('height', 1)
   }
-  probe.setAttribute(!isPosition ? 'r' : wAttrs.includes(attr) ? 'x' : 'y', val)
+  const axis = !isPosition ? 'r' : wAttrs.includes(attr) ? 'x' : 'y'
+  probe.style.setProperty(axis, val, 'important')
   parent.append(probe)
-  // Not `baseVal`, because Chromium leaves out the percentages in a calc() there
-  const { x, y, width } = probe.getBBox()
+  // Chromium leaves out the percentages in a calc() in baseVal. A stylesheet
+  // can position the probe on the other axis, so only read the requested one.
+  const box = probe.getBBox()
   probe.remove()
   svg?.remove()
-  return isPosition ? x + y : width / 2
+  return isPosition ? box[axis] : box.width / 2
 }
 
 /**
